@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Система электронной очереди</title>
+<style>
+:root{--bg:#f3f5f9;--card:#fff;--tx:#111827;--mu:#6b7280;--bd:#e5e7eb;--soft:#f3f4f8;--pr:#2552d9;--ok:#13804e;--okbg:#dcf5e7;--wa:#b45309;--wabg:#fdebd3;--er:#b91c1c}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1420;--card:#182030;--tx:#eef1f7;--mu:#9aa6bd;--bd:#2a3550;--soft:#212b40;--pr:#5b86ff;--okbg:#14382a;--wabg:#43301a;--er:#f87171}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,"Segoe UI",Roboto,Arial,sans-serif}
+.w{max-width:1030px;margin:0 auto;padding:24px 16px 56px}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+h1{margin:0;font-size:26px;letter-spacing:-.3px}
+h2{margin:0 0 12px;font-size:17px}
+.sub{color:var(--mu);font-size:13px;margin-top:2px}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+button,select,input{font:inherit;color:inherit}
+.g{background:var(--soft);border:0;border-radius:8px;padding:10px 14px;font-weight:600;font-size:13px;cursor:pointer}
+.g:hover{filter:brightness(.96)}
+.b{background:var(--pr);color:#fff;border:0;border-radius:8px;padding:10px 16px;font-weight:700;cursor:pointer}
+.b.ok{background:var(--ok)}
+.b.out{background:transparent;color:var(--er);border:1px solid var(--bd)}
+.b:disabled{opacity:.5;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--pr);outline-offset:2px}
+.tabs{display:flex;gap:6px;margin-bottom:16px}
+.tab{background:transparent;border:1px solid var(--bd);border-radius:999px;padding:8px 18px;font-weight:600;cursor:pointer;color:var(--mu)}
+.tab.on{background:var(--pr);border-color:var(--pr);color:#fff}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px 18px}
+.row{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;margin-bottom:16px}
+label{display:block;font-size:12.5px;color:var(--mu);margin:10px 0 4px}
+select,input{width:100%;padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--card)}
+.inl{display:flex;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap}
+.note{font-size:12px;color:var(--mu);margin-top:10px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.st{background:var(--soft);border-radius:10px;padding:10px 12px}
+.st span{font-size:12px;color:var(--mu)}
+.st b{display:block;font-size:24px}
+.wins{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.win{border:1px solid var(--bd);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:12px;min-height:190px}
+.wh{display:flex;justify-content:space-between;align-items:center;font-weight:700}
+.tag{font-size:11px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--okbg);color:var(--ok)}
+.tag.busy{background:var(--wabg);color:var(--wa)}
+.tk{background:var(--soft);border:1px solid var(--bd);border-radius:10px;padding:10px 14px}
+.tk b{font-size:26px;display:block;letter-spacing:.5px}
+.tk small{color:var(--mu);display:block}
+.empty{color:var(--mu);text-align:center;margin:auto 0;font-size:14px}
+.win .b{align-self:flex-start;margin-top:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--bd)}
+th{font-size:12px;color:var(--mu);font-weight:600}
+.scroll{overflow-x:auto}
+.sm{padding:6px 10px;font-size:12.5px;margin-left:4px}
+.msg{font-size:13px;margin-top:10px;min-height:18px}
+.msg.e{color:var(--er)}.msg.o{color:var(--ok)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hide{display:none}
+@media(max-width:760px){.row,.wins,.g2{grid-template-columns:1fr}h1{font-size:22px}}
+</style>
+</head>
+<body>
+<div class="w">
+<header>
+  <div><h1>Система электронной очереди</h1><div class="sub" id="sub"></div></div>
+  <div class="tools">
+    <button class="g" data-a="dlq">Скачать очередь CSV</button>
+    <button class="g" data-a="dlh">Скачать историю CSV</button>
+    <button class="g" data-a="upl">Загрузить очередь CSV</button>
+    <input type="file" id="file" accept=".csv" class="hide">
+  </div>
+</header>
+<div class="tabs">
+  <button class="tab on" data-tab="q">Очередь</button>
+  <button class="tab" data-tab="r">Запись на приём</button>
+</div>
+
+<section id="q">
+  <div class="row">
+    <div class="card">
+      <h2>Выдача талона посетителю</h2>
+      <label for="svc">Выберите услугу</label><select id="svc"></select>
+      <label for="cat">Категория посетителя</label>
+      <select id="cat">
+        <option>Обычная очередь</option><option>Предварительная запись</option><option>Льготная категория</option>
+      </select>
+      <div class="inl"><button class="b" data-a="issue">Выдать талон</button><span id="last" class="sub"></span></div>
+      <div class="note">Порядок вызова: льготные посетители, затем предварительная запись, затем обычная очередь. Внутри каждой категории действует порядок выдачи талонов.</div>
+    </div>
+    <div class="card">
+      <h2>Текущая ситуация</h2>
+      <div class="stats" id="stats"></div>
+      <div class="note">Данные сохраняются в этом браузере. Чтобы перенести их на другой компьютер, скачайте CSV и загрузите его там.</div>
+    </div>
+  </div>
+  <div class="card" style="margin-bottom:16px">
+    <h2>Окна обслуживания</h2>
+    <div class="wins" id="wins"></div>
+  </div>
+  <div class="card">
+    <h2>Ожидают вызова</h2>
+    <div class="scroll" id="wait"></div>
+  </div>
+</section>
+
+<section id="r" class="hide">
+  <div class="row">
+    <div class="card">
+      <h2>Записаться на приём</h2>
+      <div class="g2">
+        <div><label for="rn">ФИО</label><input id="rn" placeholder="Иванов Иван Иванович" autocomplete="name"></div>
+        <div><label for="rp">Телефон</label><input id="rp" placeholder="+7 777 123 45 67" inputmode="tel" autocomplete="tel"></div>
+      </div>
+      <label for="rs">Услуга</label><select id="rs"></select>
+      <div class="g2">
+        <div><label for="rd">Дата</label><input type="date" id="rd"></div>
+        <div><label for="rt">Время</label><select id="rt"></select></div>
+      </div>
+      <div class="inl"><button class="b" data-a="book">Записаться</button></div>
+      <div class="msg" id="rm" role="status"></div>
+      <div class="note">Приём идёт с 09:00 до 17:30 по будням. В одно время можно записать до 4 человек (по числу окон).</div>
+    </div>
+    <div class="card">
+      <h2>Как это работает</h2>
+      <p class="sub" style="font-size:14px;margin:0">Выберите дату и свободное время, укажите имя и телефон. В день приёма нажмите «Пришёл» рядом с записью, и посетитель получит талон с категорией «Предварительная запись».</p>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Все записи</h2>
+    <div class="scroll" id="books"></div>
+  </div>
+</section>
+</div>
+
+<script>
+const SERVICES=["Подача документов","Получение документов","Консультация","Другая услуга"];
+const PRI={"Льготная категория":0,"Предварительная запись":1,"Обычная очередь":2};
+const WINDOWS=4,CAP=4,KEY="queue_state_v1";
+const TIMES=[];for(let h=9;h<18;h++)for(const m of[0,30])if(!(h===17&&m===30))TIMES.push(String(h).padStart(2,"0")+":"+(m?"30":"00"));
+let S={seq:3000,tickets:[],books:[]};
+try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.tickets)S=x}catch(e){}
+const $=id=>document.getElementById(id);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const now=()=>new Date().toLocaleString("ru-RU");
+const p2=n=>String(n).padStart(2,"0");
+const iso=d=>d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate());
+const today=()=>iso(new Date());
+const fd=s=>s.split("-").reverse().join(".");
+const opts=a=>a.map(x=>`<option>${x}</option>`).join("");
+$("svc").innerHTML=opts(SERVICES);$("rs").innerHTML=opts(SERVICES);
+$("rd").min=today();$("rd").value=today();
+
+function isWeekend(s){const d=new Date(s+"T12:00:00").getDay();return d===0||d===6}
+function slots(){
+  const d=$("rd").value,sel=$("rt");
+  if(!d||isWeekend(d)){sel.innerHTML="<option value=''>Нет приёма</option>";return}
+  const n=new Date(),cur=p2(n.getHours())+":"+p2(n.getMinutes());
+  const keep=sel.value;
+  sel.innerHTML=TIMES.map(t=>{
+    const used=S.books.filter(b=>b.date===d&&b.time===t&&b.status==="active").length;
+    const off=used>=CAP||(d===today()&&t<=cur);
+    return `<option value="${t}" ${off?"disabled":""}>${t}${used>=CAP?" (занято)":""}</option>`}).join("");
+  if(keep&&!sel.querySelector(`option[value="${keep}"]`)?.disabled)sel.value=keep;
+  else{const f=[...sel.options].find(o=>!o.disabled);if(f)sel.value=f.value}
+}
+
+function render(){
+  const w=S.tickets.filter(t=>t.status==="wait"),s=S.tickets.filter(t=>t.status==="serve"),d=S.tickets.filter(t=>t.status==="done");
+  $("sub").textContent=`Выдача талонов, ${WINDOWS} окна обслуживания, история в CSV`;
+  $("stats").innerHTML=[["Ожидают",w.length],["Обслуживаются",s.length],["Завершено",d.length]].map(x=>`<div class="st"><span>${x[0]}</span><b>${x[1]}</b></div>`).join("");
+  let h="";
+  for(let i=1;i<=WINDOWS;i++){
+    const t=s.find(x=>x.win===i);
+    h+=`<div class="win"><div class="wh">Окно ${i}<span class="tag ${t?"busy":""}">${t?"Обслуживание":"Свободно"}</span></div>`+
+    (t?`<div class="tk"><b>${t.n}</b>${esc(t.service)}<small>${esc(t.cat)}. Начало: ${esc(t.start)}</small></div><button class="b ok" data-a="done" data-w="${i}">Завершить обслуживание</button>`
+      :`<div class="empty">Нет активного талона</div><button class="b" data-a="call" data-w="${i}" ${w.length?"":"disabled"}>Вызвать следующего</button>`)+`</div>`;
+  }
+  $("wins").innerHTML=h;
+  const ws=[...w].sort((a,b)=>PRI[a.cat]-PRI[b.cat]||a.n-b.n);
+  $("wait").innerHTML=ws.length?`<table><tr><th>Талон</th><th>Услуга</th><th>Категория</th><th>Выдан</th></tr>${ws.map(t=>`<tr><td><b>${t.n}</b></td><td>${esc(t.service)}</td><td>${esc(t.cat)}</td><td>${esc(t.created)}</td></tr>`).join("")}</table>`:`<div class="sub">В очереди никого нет.</div>`;
+  const bs=[...S.books].sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+  const st={active:"Ожидается",arrived:"Пришёл",cancelled:"Отменена"};
+  $("books").innerHTML=bs.length?`<table><tr><th>Дата</th><th>Время</th><th>ФИО</th><th>Телефон</th><th>Услуга</th><th>Статус</th><th></th></tr>${bs.map(b=>`<tr><td>${fd(b.date)}</td><td>${b.time}</td><td>${esc(b.name)}</td><td>${esc(b.phone)}</td><td>${esc(b.service)}</td><td>${st[b.status]}${b.ticket?" №"+b.ticket:""}</td><td>${b.status==="active"?`<button class="g sm" data-a="arr" data-id="${b.id}" ${b.date===today()?"":"disabled title='Доступно в день приёма'"}>Пришёл</button><button class="g sm" data-a="cx" data-id="${b.id}">Отменить</button>`:""}</td></tr>`).join("")}</table>`:`<div class="sub">Записей пока нет. Заполните форму выше.</div>`;
+  slots();
+}
+
+function issue(service,cat){
+  const t={n:++S.seq,service,cat,status:"wait",win:"",created:now(),start:"",end:""};
+  S.tickets.push(t);save();return t;
+}
+function csv(name,rows){
+  const txt="\ufeff"+rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(";")).join("\r\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"text/csv;charset=utf-8"}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+const HEAD=["Талон","Услуга","Категория","Статус","Окно","Выдан","Начало","Конец"];
+const row=t=>[t.n,t.service,t.cat,t.status,t.win,t.created,t.start,t.end];
+function pl(l){const r=[];let c="",q=false;for(let i=0;i<l.length;i++){const ch=l[i];if(q){if(ch=='"'){if(l[i+1]=='"'){c+='"';i++}else q=false}else c+=ch}else if(ch=='"')q=true;else if(ch==";"){r.push(c);c=""}else c+=ch}r.push(c);return r}
+
+document.addEventListener("click",e=>{
+  const tb=e.target.closest(".tab");
+  if(tb){document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x===tb));$("q").classList.toggle("hide",tb.dataset.tab!=="q");$("r").classList.toggle("hide",tb.dataset.tab!=="r");return}
+  const b=e.target.closest("[data-a]");if(!b)return;
+  const a=b.dataset.a;
+  if(a==="issue"){const t=issue($("svc").value,$("cat").value);$("last").textContent="Выдан талон "+t.n;render()}
+  else if(a==="call"){
+    const w=+b.dataset.w;
+    const nx=S.tickets.filter(t=>t.status==="wait").sort((x,y)=>PRI[x.cat]-PRI[y.cat]||x.n-y.n)[0];
+    if(nx){nx.status="serve";nx.win=w;nx.start=now();save();render()}
+  }
+  else if(a==="done"){
+    const t=S.tickets.find(x=>x.status==="serve"&&x.win===+b.dataset.w);
+    if(t){t.status="done";t.end=now();save();render()}
+  }
+  else if(a==="book"){
+    const m=$("rm"),name=$("rn").value.trim(),ph=$("rp").value.trim(),d=$("rd").value,t=$("rt").value;
+    const err=x=>{m.className="msg e";m.textContent=x};
+    if(name.split(/\s+/).length<2||name.length<5)return err("Введите фамилию и имя полностью.");
+    if(ph.replace(/\D/g,"").length<10)return err("Введите телефон: не меньше 10 цифр.");
+    if(!d||d<today())return err("Выберите дату не раньше сегодняшней.");
+    if(isWeekend(d))return err("В выходные приёма нет. Выберите будний день.");
+    if(!t)return err("Выберите свободное время.");
+    if(S.books.filter(x=>x.date===d&&x.time===t&&x.status==="active").length>=CAP)return err("Это время уже занято. Выберите другое.");
+    S.books.push({id:Date.now()+"",name,phone:ph,service:$("rs").value,date:d,time:t,status:"active",ticket:""});save();
+    m.className="msg o";m.textContent=`Вы записаны: ${fd(d)} в ${t}. Ждём вас!`;
+    $("rn").value="";$("rp").value="";render();
+  }
+  else if(a==="arr"){
+    const bk=S.books.find(x=>x.id===b.dataset.id);
+    if(bk){const t=issue(bk.service,"Предварительная запись");bk.status="arrived";bk.ticket=t.n;save();$("last").textContent="Выдан талон "+t.n;render()}
+  }
+  else if(a==="cx"){const bk=S.books.find(x=>x.id===b.dataset.id);if(bk&&confirm("Отменить запись?")){bk.status="cancelled";save();render()}}
+  else if(a==="dlq")csv("ochered.csv",[HEAD,...S.tickets.filter(t=>t.status!=="done").map(row)]);
+  else if(a==="dlh")csv("istoriya.csv",[HEAD,...S.tickets.filter(t=>t.status==="done").map(row)]);
+  else if(a==="upl")$("file").click();
+});
+$("rd").addEventListener("change",slots);
+$("file").addEventListener("change",e=>{
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{
+    const ls=r.result.replace(/^\ufeff/,"").split(/\r?\n/).filter(Boolean).slice(1).map(pl);
+    const ok=ls.filter(c=>+c[0]&&["wait","serve"].includes(c[3]));
+    if(!ok.length){alert("В файле нет талонов очереди. Нужен файл, скачанный кнопкой «Скачать очередь CSV».");return}
+    S.tickets=S.tickets.filter(t=>t.status==="done").concat(ok.map(c=>({n:+c[0],service:c[1],cat:c[2],status:c[3],win:c[4]?+c[4]:"",created:c[5],start:c[6],end:c[7]})));
+    S.seq=Math.max(S.seq,...S.tickets.map(t=>t.n));save();render();
+  };
+  r.readAsText(f,"utf-8");e.target.value="";
+});
+render();
+</script>
+</body>
+</html>
